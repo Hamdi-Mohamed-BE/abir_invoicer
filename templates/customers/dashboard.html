@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block head %}
+  {{ chart_data|json_script:"iv-chart-data" }}
+{% endblock %}
+
+{% block content %}
+  <section class="iv-dash-controls" style="margin-top:16px;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px;">
+      <form method="get" action="">
+        {% if query %}<input type="hidden" name="query" value="{{ query }}" />{% endif %}
+        <fieldset class="iv-panel">
+          <legend class="muted iv-legend">{% translate "Report range" %}</legend>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:end;">
+            <label class="muted" style="display:grid; gap:6px; font-weight:650;">
+              {% translate "From" %}
+              <input class="iv-input" type="date" name="date_from" value="{{ date_from|date:'Y-m-d' }}" />
+            </label>
+            <label class="muted" style="display:grid; gap:6px; font-weight:650;">
+              {% translate "To" %}
+              <input class="iv-input" type="date" name="date_to" value="{{ date_to|date:'Y-m-d' }}" />
+            </label>
+            <button class="btn" type="submit">{% translate "Update charts" %}</button>
+          </div>
+        </fieldset>
+      </form>
+
+      <form method="get" action="">
+        <input type="hidden" name="date_from" value="{{ date_from|date:'Y-m-d' }}" />
+        <input type="hidden" name="date_to" value="{{ date_to|date:'Y-m-d' }}" />
+        <fieldset class="iv-panel">
+          <legend class="muted iv-legend">{% translate "Quick customer search" %}</legend>
+          <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">
+            <label class="muted" style="flex:1 1 min(460px,100%);">
+              {% translate "Find by code, phone, or name" %}
+              <div class="iv-field-hint iv-search-combo"
+                   id="iv-client-search-root"
+                   data-search-url="{% url 'client_search_api' %}">
+                <div class="iv-search-shell">
+                  <div class="iv-search-shell-inner">{{ search_form.query }}</div>
+                </div>
+                <ul id="iv-client-search-results" class="iv-autocomplete" role="listbox" hidden aria-live="polite"></ul>
+              </div>
+            </label>
+            <button class="btn" type="submit">{% translate "Open client" %}</button>
+          </div>
+          <small class="muted" style="display:block; margin-top:10px;">
+            {% translate "Type to see suggestions, then pick a row—or press Open client if there is exactly one match." %}
+          </small>
+        </fieldset>
+      </form>
+    </div>
+  </section>
+
+  {% if query and matches %}
+    {% if matches|length > 1 %}
+      <section class="iv-cards" aria-label="{% translate 'Possible matches' %}">
+        {% for c in matches %}
+          <article class="notify">
+            <div style="flex:1;"><strong>{{ c.name }}</strong>
+              <div class="muted mono">{{ c.customer_code }}</div>
+              {% if c.phone %}<div class="muted">{{ c.phone }}</div>{% endif %}
+            </div>
+            <a class="btn" href="{% url 'client_detail' c.pk %}">{% translate "Open" %}</a>
+          </article>
+        {% endfor %}
+      </section>
+    {% endif %}
+  {% elif query %}
+    <div class="iv-alert iv-alert--neutral"><strong>{% translate "No client found." %}</strong></div>
+  {% endif %}
+
+  <section class="iv-dash-chart" style="margin-top:16px;">
+    <div class="iv-panel">
+      <div class="iv-heading" style="margin-bottom:4px;">{% translate "Daily totals" %}</div>
+      <div class="muted">{% translate "New credit totals by sale date, and collections by payment date." %}</div>
+      <canvas id="ivChart" height="120" style="margin-top:12px;"></canvas>
+    </div>
+  </section>
+
+  <section style="margin-top:14px;">
+    <h2 class="iv-heading">{% translate "Credits sold in range" %}</h2>
+    <div style="overflow:auto;">
+      <table class="iv-table">
+        <thead><tr>
+          <th>{% translate "Date" %}</th><th>{% translate "Client" %}</th><th>{% translate "Ref" %}</th>
+          <th>{% translate "Total" %}</th><th>{% translate "Remaining" %}</th>
+        </tr></thead>
+        <tbody>
+          {% for s in hist_sales %}
+            <tr>
+              <td class="mono">{{ s.sold_at }}</td><td>{{ s.client.name }}</td>
+              <td class="muted">{{ s.reference }}</td>
+              <td class="mono">{{ s.total_amount }}</td><td class="mono">{{ s.remaining_balance }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="muted">{% translate "No credit sales for this period." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section style="margin-top:14px;">
+    <h2 class="iv-heading">{% translate "Payments in range" %}</h2>
+    <div style="overflow:auto;">
+      <table class="iv-table">
+        <thead><tr>
+          <th>{% translate "Payment date" %}</th><th>{% translate "Client" %}</th>
+          <th>{% translate "Credit" %}</th><th>{% translate "Amount" %}</th>
+        </tr></thead>
+        <tbody>
+          {% for p in hist_payments %}
+            <tr>
+              <td class="mono">{{ p.paid_at }}</td><td>{{ p.credit_sale.client.name }}</td>
+              <td class="muted">#{{ p.credit_sale.pk }} {{ p.credit_sale.reference }}</td>
+              <td class="mono">{{ p.amount }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4" class="muted">{% translate "No payments recorded for this period." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+  <script>
+    (function () {
+      var el = document.getElementById("iv-chart-data");
+      if (!el) return;
+      var data = JSON.parse(el.textContent || "{}");
+      var canvas = document.getElementById("ivChart");
+      if (!canvas) return;
+      var muted = "#94a3b8";
+      var gridMinor = "rgba(148,163,184,0.08)";
+      new Chart(canvas, {
+        type: "line",
+        data: {
+          labels: data.labels || [],
+          datasets: [
+            { label: "Credit sales", data: data.credits || [], tension: 0.25, borderColor: "rgba(45,212,191,1)", backgroundColor: "rgba(45,212,191,.12)", fill: true, pointRadius: 0 },
+            { label: "Payments", data: data.payments || [], tension: 0.25, borderColor: "rgba(94,234,212,.9)", backgroundColor: "rgba(13,148,136,.14)", fill: true, pointRadius: 0 },
+          ],
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { position: "bottom", labels: { color: muted, padding: 16, font: { size: 12, weight: "600" } } },
+          },
+          scales: {
+            x: { ticks: { color: muted, maxTicksLimit: 12 }, grid: { color: gridMinor } },
+            y: { ticks: { color: muted }, grid: { color: gridMinor }, border: { display: false } },
+          },
+        },
+      });
+    })();
+  </script>
+  <script>
+    (function () {
+      var EMPTY_CLIENT_MSG = "{{ empty_autocomplete_msg|escapejs }}";
+      document.addEventListener("DOMContentLoaded", function () {
+        var root = document.getElementById("iv-client-search-root");
+        var input = document.getElementById("iv-client-search-query");
+        var listEl = document.getElementById("iv-client-search-results");
+        if (!root || !input || !listEl) return;
+
+        var urlBase = root.getAttribute("data-search-url");
+        var debounceMs = 200;
+        var minLen = 1;
+        var timer = null;
+        var lastController = null;
+
+        function hideList() {
+          listEl.hidden = true;
+          listEl.classList.remove("iv-autocomplete-open");
+          listEl.innerHTML = "";
+        }
+
+        function showList() {
+          listEl.hidden = false;
+          listEl.classList.add("iv-autocomplete-open");
+        }
+
+        function escapeHtml(s) {
+          var d = document.createElement("div");
+          d.textContent = s === undefined || s === null ? "" : String(s);
+          return d.innerHTML;
+        }
+
+        function render(rows) {
+          listEl.innerHTML = "";
+          if (!rows.length) {
+            showList();
+            var liEmpty = document.createElement("li");
+            liEmpty.className = "iv-autocomplete-muted";
+            liEmpty.setAttribute("role", "presentation");
+            liEmpty.textContent = EMPTY_CLIENT_MSG;
+            listEl.appendChild(liEmpty);
+            return;
+          }
+
+          rows.forEach(function (row) {
+            var liItem = document.createElement("li");
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "iv-autocomplete-item";
+            btn.setAttribute("role", "option");
+            var metaParts =
+              '<div class="iv-autocomplete-meta"><span>' +
+              escapeHtml(row.customer_code || "") +
+              "</span>";
+
+            if (row.phone) {
+              metaParts += "<span>" + escapeHtml(row.phone) + "</span>";
+            }
+
+            metaParts += "</div>";
+
+            btn.innerHTML =
+              "<div><strong>" + escapeHtml(row.name) + "</strong></div>" + metaParts;
+
+            btn.addEventListener("mousedown", function (e) {
+              e.preventDefault();
+            });
+
+            btn.addEventListener("click", function () {
+              window.location.href = row.detail_url;
+            });
+
+            liItem.appendChild(btn);
+            listEl.appendChild(liItem);
+          });
+          showList();
+        }
+
+        function runFetch(query) {
+          if (!query || query.length < minLen) {
+            hideList();
+            return;
+          }
+          if (lastController) {
+            lastController.abort();
+          }
+          lastController = new AbortController();
+          fetch(urlBase + "?q=" + encodeURIComponent(query), {
+            credentials: "same-origin",
+            signal: lastController.signal,
+            headers: { Accept: "application/json" },
+          })
+            .then(function (res) {
+              if (!res.ok) {
+                throw new Error("bad");
+              }
+              return res.json();
+            })
+            .then(function (payload) {
+              render(Array.isArray(payload.results) ? payload.results : []);
+            })
+            .catch(function (err) {
+              if (err.name === "AbortError") {
+                return;
+              }
+              hideList();
+            });
+        }
+
+        function schedule() {
+          clearTimeout(timer);
+          timer = setTimeout(function () {
+            runFetch((input.value || "").trim());
+          }, debounceMs);
+        }
+
+        input.addEventListener("input", schedule);
+        input.addEventListener("focus", schedule);
+        input.addEventListener("keydown", function (e) {
+          if (e.key === "Escape") {
+            hideList();
+          }
+        });
+        document.addEventListener("click", function (evt) {
+          if (!root.contains(evt.target)) {
+            hideList();
+          }
+        });
+      });
+    })();
+  </script>
+{% endblock %}

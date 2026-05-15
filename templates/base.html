@@ -1,0 +1,353 @@
+{# Staff dashboard (dark theme, aligned with Unfold colours). #}
+{% load i18n %}
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}{% translate "Invoicer" %}{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --iv-bg: #0c1017;
+        --iv-bg-accent: rgba(13, 148, 136, 0.09);
+        --iv-surface: #131a22;
+        --iv-surface-2: #1a2332;
+        --iv-panel-bg: rgba(26, 35, 50, 0.72);
+        --iv-border: rgba(148, 163, 184, 0.16);
+        --iv-border-strong: rgba(45, 212, 191, 0.22);
+        --iv-text: #e8eef5;
+        --iv-muted: #94a3b8;
+        --iv-primary: #2dd4bf;
+        --iv-primary-2: #0d9488;
+        --iv-primary-glow: rgba(45, 212, 191, 0.28);
+        --iv-danger: #f87171;
+        --iv-warn-fg: #fcd34d;
+        --iv-warn-bg: rgba(180, 83, 9, 0.12);
+        --iv-warn-border: rgba(245, 158, 11, 0.32);
+        --iv-input-bg: #0f1620;
+        --iv-input-border: rgba(148, 163, 184, 0.22);
+        --iv-input-placeholder: #64748b;
+        --iv-input-inner: inset 0 1px 2px rgba(0, 0, 0, 0.42);
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: "Noto Sans", "Noto Sans Arabic", system-ui, sans-serif;
+        background:
+          radial-gradient(1100px 520px at 12% -8%, var(--iv-bg-accent) 0%, transparent 55%),
+          radial-gradient(900px 400px at 88% 0%, rgba(13, 148, 136, 0.05) 0%, transparent 52%),
+          var(--iv-bg);
+        color: var(--iv-text);
+        min-height: 100vh;
+        -webkit-font-smoothing: antialiased;
+      }
+      a { color: inherit; text-decoration-color: color-mix(in oklab, var(--iv-primary) 55%, transparent); text-underline-offset: 4px; }
+      .iv-wrap { width: min(1120px, calc(100% - 36px)); margin: 26px auto 60px auto; }
+      .iv-topbar {
+        display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+        padding: 16px; border: 1px solid var(--iv-border); border-radius: 14px; background: var(--iv-panel-bg);
+        backdrop-filter: blur(12px);
+        box-shadow: 0 0 0 1px rgba(0,0,0,.45) inset, 0 18px 50px rgba(0,0,0,.35);
+      }
+      .brand { display: flex; flex-direction: column; gap: 2px; }
+      .brand strong { letter-spacing: 0.2px; font-size: 1.15rem; }
+      .brand small { color: var(--iv-muted); }
+      .iv-page-title { font-weight: 900; font-size: 22px; letter-spacing: 0.2px; }
+      .iv-nav { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+      .pill {
+        padding: 8px 11px; border-radius: 999px; border: 1px solid var(--iv-border);
+        background: var(--iv-surface-2); color: var(--iv-text);
+        box-shadow: 0 1px 0 rgba(255,255,255,.04) inset;
+      }
+      a.pill:hover { border-color: var(--iv-border-strong); background: color-mix(in oklab, var(--iv-surface-2), var(--iv-primary) 8%); }
+      input.iv-input, textarea.iv-input, select.iv-input {
+        font: inherit; color: var(--iv-text); background: var(--iv-input-bg);
+        border: 1px solid var(--iv-input-border); border-radius: 12px; outline: none;
+        box-shadow: var(--iv-input-inner); transition: border-color .16s, box-shadow .16s;
+      }
+      textarea.iv-input { min-height: 72px; resize: vertical; }
+      select.iv-input { cursor: pointer; padding: 10px 12px; }
+      select.iv-input.pill { border-radius: 999px; }
+      input.iv-input::placeholder, textarea.iv-input::placeholder { color: var(--iv-input-placeholder); }
+      input.iv-input[type="text"], input.iv-input[type="search"] {
+        width: 100%; min-height: 48px; padding: 12px 16px; border-radius: 14px;
+        background-image: linear-gradient(180deg, rgba(255,255,255,.03), transparent);
+        box-shadow: var(--iv-input-inner), 0 0 0 1px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.04);
+      }
+      input.iv-input[type="text"]:hover, input.iv-input[type="search"]:hover, textarea.iv-input:hover,
+      select.iv-input:not(:focus-visible):hover {
+        border-color: color-mix(in oklab, var(--iv-primary) 30%, var(--iv-input-border));
+      }
+      input.iv-input[type="text"]:focus-visible, input.iv-input[type="search"]:focus-visible,
+      textarea.iv-input:focus-visible, select.iv-input:focus-visible {
+        border-color: color-mix(in oklab, var(--iv-primary) 65%, var(--iv-input-border));
+        box-shadow: var(--iv-input-inner), 0 0 0 3px var(--iv-primary-glow), 0 0 24px rgba(13,148,136,.12);
+      }
+      input.iv-input[type="date"] { min-height: 44px; padding: 9px 12px; color-scheme: dark; }
+      label .iv-field-hint { display: block; margin-top: 10px; padding: 0 2px; width: 100%; }
+      .iv-search-shell {
+        position: relative; width: 100%; border-radius: 16px; padding: 1px;
+        background: linear-gradient(
+          145deg, color-mix(in oklab, var(--iv-primary) 35%, transparent),
+          color-mix(in oklab, var(--iv-border-strong) 18%, transparent) 42%, rgba(148,163,184,.12));
+        box-shadow: 0 12px 28px rgba(0,0,0,.38), 0 0 0 1px rgba(0,0,0,.45);
+      }
+      .iv-search-shell-inner {
+        border-radius: 15px;
+        background: linear-gradient(180deg, rgba(255,255,255,.02), transparent 60%), var(--iv-input-bg);
+        overflow: hidden;
+      }
+      .iv-search-shell input.iv-input { border: none; box-shadow: none; border-radius: 15px; background: transparent; }
+      .iv-search-shell input.iv-input:focus-visible { box-shadow: inset 0 0 0 1px rgba(45,212,191,.35); }
+      /* Toolbar / search sits above panels below — fieldset backdrop-filter traps inner z-index. */
+      .iv-dash-controls { position: relative; z-index: 40; }
+      .iv-dash-chart { position: relative; z-index: 0; }
+      .iv-search-combo { position: relative; width: 100%; z-index: 20; }
+      .iv-autocomplete {
+        display: none;
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: calc(100% + 6px);
+        z-index: 50;
+        max-height: min(340px, 50vh);
+        overflow-y: auto;
+        margin: 0;
+        padding: 6px;
+        list-style: none;
+        border-radius: 12px;
+        border: 1px solid var(--iv-border-strong);
+        background: linear-gradient(180deg, rgba(26,35,50,.96), rgba(15,22,32,.98));
+        box-shadow:
+          0 16px 40px rgba(0, 0, 0, 0.48),
+          0 0 0 1px rgba(0, 0, 0, 0.55) inset;
+      }
+      .iv-autocomplete.iv-autocomplete-open { display: block; }
+      .iv-autocomplete-item {
+        width: 100%;
+        padding: 10px 12px;
+        border: none;
+        border-radius: 9px;
+        background: transparent;
+        color: var(--iv-text);
+        text-align: start;
+        font: inherit;
+        cursor: pointer;
+        margin: 2px 0;
+      }
+      .iv-autocomplete-item:hover,
+      .iv-autocomplete-item:focus-visible {
+        background: rgba(45, 212, 191, 0.1);
+        outline: none;
+        box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.25);
+      }
+      .iv-autocomplete-meta { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 8px 12px; color: var(--iv-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+      .iv-autocomplete-muted { padding: 10px 12px; color: var(--iv-muted); font-size: 13px; }
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        padding: 9px 12px; border-radius: 10px; border: 1px solid transparent;
+        background: linear-gradient(180deg, rgba(255,255,255,.18), transparent),
+          linear-gradient(90deg, var(--iv-primary), var(--iv-primary-2));
+        color: #08221f; font-weight: 600; cursor: pointer; text-decoration: none;
+        box-shadow: 0 10px 28px rgba(13,148,136,.22);
+      }
+      .btn-ghost { background: var(--iv-surface-2); color: var(--iv-text); border-color: var(--iv-border); box-shadow: inset 0 1px 0 rgba(255,255,255,.03); }
+      .btn-ghost:hover { border-color: var(--iv-border-strong); }
+      select.iv-input { padding: 8px 10px; }
+      .iv-panel {
+        border: 1px solid var(--iv-border); border-radius: 14px; padding: 12px; background: var(--iv-panel-bg);
+        backdrop-filter: blur(12px);
+        box-shadow: 0 0 0 1px rgba(0,0,0,.42) inset, 0 18px 40px rgba(0,0,0,.32);
+      }
+      legend.iv-legend { padding: 0 8px; font-weight: 650; }
+      .iv-heading { margin: 0 0 8px; font-size: 16px; font-weight: 750; letter-spacing: .2px; color: var(--iv-text); }
+      fieldset.iv-panel {
+        border: 1px solid var(--iv-border); border-radius: 14px; padding: 12px; margin: 0;
+        background: var(--iv-panel-bg); backdrop-filter: blur(12px);
+        box-shadow: 0 0 0 1px rgba(0,0,0,.42) inset, 0 18px 40px rgba(0,0,0,.32);
+      }
+      legend.muted { padding: 0 8px; color: var(--iv-muted); font-weight: 650; font-size: .92rem; }
+      .iv-alert { border: 1px solid var(--iv-warn-border); background: var(--iv-warn-bg); padding: 10px 12px; border-radius: 12px; margin: 14px 0; color: var(--iv-warn-fg); }
+      .iv-alert--neutral { border-color: var(--iv-border); background: rgba(0,0,0,.18); color: var(--iv-muted); }
+      .iv-cards { display: grid; gap: 10px; margin-top: 14px; }
+      .notify {
+        padding: 10px 12px; border-radius: 12px; border: 1px solid var(--iv-border); background: var(--iv-panel-bg);
+        display: flex; gap: 10px; align-items: start; backdrop-filter: blur(8px);
+      }
+      .notify-title { font-weight: 650; margin: 0 0 6px 0; }
+      .muted { color: var(--iv-muted); }
+      .mono { font-variant-numeric: tabular-nums; }
+      .iv-footer { margin-top: 34px; color: var(--iv-muted); font-size: 12px; text-align: center; }
+      .iv-footer a { font-weight: 600; color: inherit; text-decoration-color: color-mix(in oklab, var(--iv-primary), transparent 45%); text-underline-offset: 5px; }
+      table.iv-table {
+        width: 100%; border-collapse: collapse; overflow: hidden; border-radius: 12px;
+        border: 1px solid var(--iv-border); background: var(--iv-surface);
+      }
+      .iv-table th, .iv-table td { padding: 10px; text-align: start; border-bottom: 1px solid var(--iv-border); font-size: 13px; }
+      .iv-table th { color: var(--iv-muted); font-weight: 700; letter-spacing: .2px; }
+      .iv-table tbody tr:hover td { background: rgba(255,255,255,.03); }
+      code { padding: 1px 6px; border: 1px solid var(--iv-border); border-radius: 6px; background: rgba(0,0,0,.35); font-size: 12px; color: var(--iv-muted); }
+      .iv-pill-open { border-color: var(--iv-warn-border) !important; background: var(--iv-warn-bg) !important; color: var(--iv-warn-fg) !important; }
+
+      /* Payment / structured forms — full-width controls, clearer hierarchy */
+      .iv-payment-form.iv-panel {
+        padding: clamp(18px, 2.5vw, 24px);
+      }
+      .iv-form-intro {
+        font-size: 13px;
+        color: var(--iv-muted);
+        margin: -4px 0 18px;
+        line-height: 1.45;
+      }
+      .iv-payment-form-errors {
+        margin-bottom: 14px;
+      }
+      .iv-form-layout {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+      .iv-form-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 16px 20px;
+        align-items: stretch;
+      }
+      .iv-form-row--stretch {
+        grid-template-columns: 1fr;
+      }
+      .iv-field {
+        min-width: 0;
+      }
+      .iv-field-label {
+        display: block;
+        font-size: 11px;
+        font-weight: 750;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--iv-muted);
+        margin-bottom: 8px;
+        line-height: 1.2;
+      }
+      .iv-payment-form select.iv-input,
+      .iv-payment-form textarea.iv-input,
+      .iv-payment-form input.iv-input[type="text"],
+      .iv-payment-form input.iv-input[type="number"],
+      .iv-payment-form input.iv-input[type="date"] {
+        width: 100%;
+        box-sizing: border-box;
+      }
+      .iv-payment-form select.iv-input,
+      .iv-payment-form textarea.iv-input,
+      .iv-payment-form input.iv-input[type="text"],
+      .iv-payment-form input.iv-input[type="number"],
+      .iv-payment-form input.iv-input[type="date"] {
+        min-height: 48px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border-color: rgba(148, 163, 184, 0.3);
+        background: linear-gradient(180deg, rgba(255,255,255,0.04), transparent),
+          linear-gradient(to bottom, rgba(24,34,52,1), rgba(17,26,41,1));
+      }
+      .iv-payment-form select.iv-input {
+        font-weight: 500;
+      }
+      .iv-payment-form select.iv-input option {
+        background: #151d2e;
+        color: var(--iv-text);
+      }
+      .iv-payment-form textarea.iv-input {
+        min-height: 104px;
+        max-height: 220px;
+        line-height: 1.45;
+      }
+      .iv-payment-form select.iv-input:focus-visible,
+      .iv-payment-form textarea.iv-input:focus-visible,
+      .iv-payment-form input.iv-input:focus-visible {
+        border-color: color-mix(in oklab, var(--iv-primary) 55%, var(--iv-input-border));
+        box-shadow: var(--iv-input-inner), 0 0 0 2px rgba(45, 212, 191, 0.22), 0 0 28px rgba(13,148,136,0.1);
+      }
+      .iv-form-actions {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        padding-top: 18px;
+        margin-top: 4px;
+        border-top: 1px solid var(--iv-border);
+      }
+      .iv-form-actions .btn {
+        padding: 11px 22px;
+        min-width: min(240px, 100%);
+      }
+      .iv-payment-form .errorlist {
+        margin: 0 0 6px;
+        padding-left: 1.15rem;
+        color: var(--iv-danger);
+        font-size: 13px;
+        line-height: 1.35;
+      }
+      .iv-field--error select.iv-input,
+      .iv-field--error textarea.iv-input,
+      .iv-field--error input.iv-input {
+        border-color: color-mix(in oklab, var(--iv-danger), var(--iv-border));
+      }
+
+    </style>
+    {% block head %}{% endblock %}
+  </head>
+  <body>
+    <div class="iv-wrap">
+      <header class="iv-topbar">
+        <div class="brand">
+          <strong>{% translate "Invoicer" %}</strong>
+          <small>{% translate "Customer credit tracker" %} · {% translate "Automotive parts" %}</small>
+        </div>
+        <nav class="iv-nav">
+          {% if request.user.is_authenticated and request.user.is_staff %}
+            <a class="pill" href="/">{% translate "Dashboard" %}</a>
+            <a class="pill" href="/admin/">{% translate "Admin" %}</a>
+            {% if invoicer_notifications_count %}
+              <span class="pill mono">{{ invoicer_notifications_count }} {% translate "reminders" %}</span>
+            {% endif %}
+          {% endif %}
+        </nav>
+      </header>
+
+      {% if request.user.is_authenticated and request.user.is_staff and invoicer_notifications %}
+        <section class="iv-cards" aria-label="{% translate 'Reminders' %}">
+          {% for n in invoicer_notifications %}
+            <article class="notify">
+              <div style="flex:1;">
+                <div class="notify-title">{{ n.title }}</div>
+                <div class="muted" style="white-space:pre-wrap;">{{ n.body }}</div>
+              </div>
+              <form method="post" action="{% url 'dismiss_notification' pk=n.pk %}">
+                {% csrf_token %}
+                <button class="btn btn-ghost" type="submit">{% translate "Dismiss" %}</button>
+              </form>
+            </article>
+          {% endfor %}
+        </section>
+      {% endif %}
+
+      {% if messages %}
+        <section class="iv-cards">
+          {% for msg in messages %}<div class="iv-alert">{{ msg }}</div>{% endfor %}
+        </section>
+      {% endif %}
+
+      <main>{% block content %}{% endblock %}</main>
+
+      <div class="iv-footer">
+        {% translate "Tip:" %} <a href="/admin/">{% translate "Django Admin" %}</a> — SQLite <code>db.sqlite3</code>
+      </div>
+    </div>
+    {% block scripts %}{% endblock %}
+  </body>
+</html>

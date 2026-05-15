@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ client.name }} · {% translate "Client" %}{% endblock %}
+
+{% block content %}
+  <section style="margin-top:16px;">
+    <div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:flex-start;">
+      <div>
+        <div class="iv-page-title">{{ client.name }}</div>
+        <div class="muted" style="margin-top:6px;">
+          <span class="mono"><code>{{ client.customer_code }}</code></span>
+          {% if client.phone %}· <span class="mono">{{ client.phone }}</span>{% endif %}
+        </div>
+        {% if client.notes %}<div style="margin-top:10px; white-space:pre-wrap;">{{ client.notes }}</div>{% endif %}
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <a class="btn" href="{{ admin_add_sale_url }}">{% translate "Add credit sale (admin)" %}</a>
+        <a class="btn btn-ghost" href="/">{% translate "Back to dashboard" %}</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="iv-panel" style="margin-top:14px; padding:14px;">
+    <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; align-items:baseline;">
+      <div style="font-weight:800;">{% translate "Outstanding balance" %}</div>
+      <div class="mono" style="font-size:26px; font-weight:900;">{{ client.outstanding_balance }}</div>
+    </div>
+    <div class="muted" style="margin-top:8px;">
+      {% translate "This is the sum of remaining balances across all open credits for this client." %}
+    </div>
+  </section>
+
+  <section style="margin-top:14px;">
+    <h2 class="iv-heading">{% translate "Register a payment" %}</h2>
+    <form method="post" class="iv-panel iv-payment-form" style="margin-top:10px;">
+      {% csrf_token %}
+      {% if payment_form.non_field_errors %}
+        <div class="iv-payment-form-errors">{{ payment_form.non_field_errors }}</div>
+      {% endif %}
+      <p class="iv-form-intro">
+        {% translate "Apply a partial or full payment to an open credit. Add new sales from Admin if none appear below." %}
+      </p>
+      <div class="iv-form-layout">
+        <div class="iv-form-row iv-form-row--stretch">
+          <div class="iv-field {% if payment_form.credit_sale.errors %}iv-field--error{% endif %}">
+            <label class="iv-field-label" for="{{ payment_form.credit_sale.id_for_label }}">{% translate "Credit sale" %}</label>
+            {{ payment_form.credit_sale }}
+            {{ payment_form.credit_sale.errors }}
+          </div>
+        </div>
+        <div class="iv-form-row">
+          <div class="iv-field {% if payment_form.amount.errors %}iv-field--error{% endif %}">
+            <label class="iv-field-label" for="{{ payment_form.amount.id_for_label }}">{% translate "Amount" %}</label>
+            {{ payment_form.amount }}
+            {{ payment_form.amount.errors }}
+          </div>
+          <div class="iv-field {% if payment_form.paid_at.errors %}iv-field--error{% endif %}">
+            <label class="iv-field-label" for="{{ payment_form.paid_at.id_for_label }}">{% translate "Payment date" %}</label>
+            {{ payment_form.paid_at }}
+            {{ payment_form.paid_at.errors }}
+          </div>
+          <div class="iv-field {% if payment_form.reference.errors %}iv-field--error{% endif %}">
+            <label class="iv-field-label" for="{{ payment_form.reference.id_for_label }}">{% translate "Reference" %}</label>
+            {{ payment_form.reference }}
+            {{ payment_form.reference.errors }}
+          </div>
+        </div>
+        <div class="iv-form-row iv-form-row--stretch">
+          <div class="iv-field {% if payment_form.notes.errors %}iv-field--error{% endif %}">
+            <label class="iv-field-label" for="{{ payment_form.notes.id_for_label }}">{% translate "Notes" %}</label>
+            {{ payment_form.notes }}
+            {{ payment_form.notes.errors }}
+          </div>
+        </div>
+        <div class="iv-form-actions">
+          <button class="btn" type="submit">{% translate "Save payment" %}</button>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  {% for sale in sales %}
+    <section class="iv-panel" style="margin-top:14px; padding:14px;">
+      <div style="display:flex; gap:12px; justify-content:space-between; flex-wrap:wrap;">
+        <div>
+          <div style="font-weight:820;">{% translate "Credit sale" %} <span class="mono">#{{ sale.pk }}</span></div>
+          <div class="muted" style="margin-top:6px;">
+            {% translate "Sale date" %} <span class="mono">{{ sale.sold_at }}</span>
+            · {% translate "Due date" %} <span class="mono">{{ sale.due_date }}</span>
+          </div>
+          {% if sale.reference %}
+            <div class="muted" style="margin-top:6px;">{% translate "Reference" %} <code>{{ sale.reference }}</code></div>
+          {% endif %}
+        </div>
+        <div style="display:grid; justify-items:end; gap:8px;">
+          <div><span class="muted">{% translate "Total" %}</span> <span class="mono" style="font-weight:780;">{{ sale.total_amount }}</span></div>
+          <div><span class="muted">{% translate "Paid" %}</span> <span class="mono">{{ sale.payments_total }}</span></div>
+          <div><span class="muted">{% translate "Remaining" %}</span> <span class="mono" style="font-weight:900;">{{ sale.remaining_balance }}</span></div>
+          {% if sale.remaining_balance > 0 and sale.is_overdue %}
+            <div class="iv-alert" style="margin:0;">
+              {% blocktranslate with days=sale.overdue_days trimmed %}OVERDUE by {{ days }} day(s).{% endblocktranslate %}
+            </div>
+          {% elif sale.remaining_balance > 0 %}
+            <div class="pill mono iv-pill-open">{% translate "Open balance" %}</div>
+          {% else %}
+            <div class="pill mono">{% translate "Settled" %}</div>
+          {% endif %}
+        </div>
+      </div>
+      {% if sale.notes %}<div style="margin-top:10px; white-space:pre-wrap;" class="muted">{{ sale.notes }}</div>{% endif %}
+      <div style="margin-top:14px;">
+        <h3 class="muted" style="margin:0 0 8px; font-size:13px;">{% translate "Parts / lines" %}</h3>
+        <div style="overflow:auto;">
+          <table class="iv-table">
+            <thead><tr>
+              <th>{% translate "Part" %}</th><th>{% translate "Qty" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Line total" %}</th>
+            </tr></thead>
+            <tbody>
+              {% for line in sale.lines.all %}
+                <tr>
+                  <td>{{ line.part_name }}</td><td class="mono">{{ line.quantity }}</td>
+                  <td class="mono">{{ line.unit_price }}</td><td class="mono">{{ line.line_total }}</td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="4" class="muted">{% translate "No lines yet — add lines in Django Admin." %}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div style="margin-top:14px;">
+        <h3 class="muted" style="margin:0 0 8px; font-size:13px;">{% translate "Payments" %}</h3>
+        <div style="overflow:auto;">
+          <table class="iv-table">
+            <thead><tr>
+              <th>{% translate "Payment date" %}</th><th>{% translate "Amount" %}</th>
+              <th>{% translate "Reference" %}</th><th>{% translate "Notes" %}</th>
+            </tr></thead>
+            <tbody>
+              {% for pmt in sale.payments.all %}
+                <tr>
+                  <td class="mono">{{ pmt.paid_at }}</td><td class="mono">{{ pmt.amount }}</td>
+                  <td class="muted">{{ pmt.reference }}</td><td class="muted">{{ pmt.notes }}</td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="4" class="muted">{% translate "No payments recorded yet." %}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  {% empty %}
+    <div class="iv-alert iv-alert--neutral" style="margin-top:16px;"><strong>{% translate "No credit sales yet." %}</strong></div>
+  {% endfor %}
+{% endblock %}
